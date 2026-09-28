@@ -1,115 +1,71 @@
-# taps-plume-coq
+# Coq formalization of TAPs
 
-Coq Formalization of the Definitions and Theorems about TAPs in the Plume@OOPSLA2024 Paper
+This directory contains the Coq development associated with [*Plume: Efficient and Complete Black-Box Checking of Weak Isolation Levels*](https://doi.org/10.1145/3689742) by Si Liu, Long Gu, Hengfeng Wei, and David Basin (OOPSLA 2024). All formal definitions and proofs are in [`TAPs.v`](TAPs.v).
 
-## Overview
+The development models transactions and histories, defines four isolation levels, and characterizes them using transactional anomalous patterns (TAPs). It includes the paper's TAP-a through TAP-n and two additional patterns, TAP-o and TAP-p.
 
-This repository contains a complete Coq formalization of **Transactional Anomalous Patterns (TAPs)** and isolation level characterizations from:
+## Formal model
 
-**"Plume: Efficient and Complete Black-Box Checking of Weak Isolation Levels"**  
-Si Liu, Long Gu, Hengfeng Wei, and David Basin  
-OOPSLA 2024  
-Paper: [`refs/2024-OOPSLA-Plume.pdf`](refs/2024-OOPSLA-Plume.pdf)
+- `Key`, `Value`, `OpId`, and `TxnId` are abstract types with decidable equality. `Taborted` is an abstract set of aborted transactions.
+- An operation is a read or write of a key and value. A `Transaction` contains an identifier, a set of operations, and a strict total program order.
+- A `History` contains committed transactions (`T`), session order (`SO`), and a key-indexed transaction-level write-read relation (`WR`).
+- Causal order `CO` is the transitive closure of `SO ∪ WR`. A `commit_order` is a strict total order on committed transactions that extends `CO`.
 
-## What is Formalized
+`Transaction` and `History` correspond to Definitions 1 and 2 in Section 3.1 of the paper. TAP-a through TAP-n correspond to Section 3.2 and Table 1.
 
-### All 6 Definitions (Section 3.1)
-1. **Transaction** - Operations with program order
-2. **History** - Committed transactions with session order and write-read relations
-3. **Cut Isolation (CI)** - Non-repeatable read prevention
-4. **Read Committed (RC)** - Monotonic atomic view
-5. **Read Atomicity (RA)** - Atomic visibility of writes
-6. **Transactional Causal Consistency (TCC)** - Causal ordering guarantees
+To construct a `History`, the file additionally requires:
 
-### All 14 TAPs (Section 3.2, Table 1)
-- TAP-a through TAP-g: Basic anomalies (thin-air reads, aborted reads, cyclic causality, etc.)
-- TAP-h, TAP-i: Non-monotonic reads
-- TAP-j: Non-repeatable reads
-- TAP-k, TAP-l: Fractured reads
-- TAP-m, TAP-n: CM/CO order conflicts
+- For each key, a written value identifies a unique write operation; each read has a unique committed write source.
+- Acyclicity of the transitive closure of `SO ∪ WR`.
+- Disjoint committed and aborted transactions, and unique ownership of each operation.
+- Agreement between `WR` and matching operation-level reads and writes.
 
-### All 4 Soundness & Completeness Theorems
-- **Theorem 2**: CI ↔ ¬TAP-j
-- **Theorem 3**: RC ↔ ¬(TAP-a ∨ ... ∨ TAP-i)
-- **Theorem 4**: RA ↔ ¬(TAP-a ∨ ... ∨ TAP-l)
-- **Theorem 5**: TCC ↔ ¬(TAP-a ∨ ... ∨ TAP-n)
+These record fields are premises of every theorem about a `History`.
 
-## File Structure
+## Isolation levels and patterns
 
-- **`TAPs.v`** - Main formalization (567 lines)
-  - Basic types (operations, transactions, histories)
-  - All 6 definitions from Section 3.1
-  - All 14 TAP definitions from Section 3.2/Table 1
-  - All 4 theorems with soundness and completeness
+| Paper definition | Isolation level | Coq definition | Condition in the model |
+| --- | --- | --- | --- |
+| 3 | Cut isolation (CI) | `CutIsolation` | Constrains repeated reads of a key from distinct external writers. |
+| 4 | Read committed (RC) | `ReadCommitted` | `RC1`–`RC3`, a commit order, and `MonoAtomicView`. |
+| 5 | Read atomicity (RA) | `ReadAtomicity` | `RC1`–`RC3`, a commit order, and `ReadAtomic`. |
+| 6 | Transactional causal consistency (TCC) | `TransactionalCausalConsistency` | `RC1`–`RC3`, a commit order, and `Causal`. |
 
-- **`Examples.v`** - Helper lemmas and examples (184 lines)
-  - Concrete instantiation examples
-  - Relationships between isolation levels
-  - Properties of TAPs
+The TAP definitions are grouped as follows:
 
-- **`FORMALIZATION.md`** - Detailed documentation
-  - Design decisions
-  - Correspondence to paper
-  - Future work
+| Patterns | Subject |
+| --- | --- |
+| TAP-a–g | Read-source and write-order anomalies, plus a cycle in `SO ∪ WR`. |
+| TAP-h–i | Non-monotonic reads using `CO` or a commit order. |
+| TAP-j | Non-repeatable reads of the same key. |
+| TAP-k–l | Fractured reads using `CO` or a commit order. |
+| TAP-m–n | Order patterns: TAP-m uses `CO` edges; TAP-n combines `CM` and `CO`. |
+| TAP-o–p | Additional patterns combining a write-read edge and an `SO` edge with `CO` (o) or `CM` (p). |
 
-- **`Makefile`** - Build system
+## Characterization theorems
 
-## Quick Start
+| Related paper theorem | Coq theorem | Characterization in `TAPs.v` |
+| --- | --- | --- |
+| 2 | `CI_soundness_completeness` | CI iff TAP-j is absent. |
+| 3 | `RC_soundness_completeness` | RC iff TAP-a through TAP-i are absent. |
+| 4 | `RA_soundness_completeness` | RA iff TAP-a through TAP-l, TAP-o, and TAP-p are absent. |
+| 5 | `TCC_soundness_completeness` | TCC iff TAP-a through TAP-p are absent. |
 
-### Prerequisites
-- Coq 8.18.0 or later
+For Theorems 3–5, the right-hand side also requires the existence of a `commit_order` satisfying the listed exclusions. The predicates `no_TAP_a_to_i`, `no_TAP_a_to_l_and_o_to_p`, and `no_all_TAPs` spell out those exclusions. In particular, the RA and TCC statements in this file include TAP-o and TAP-p in addition to the paper's fourteen patterns.
 
-### Compilation
+## Build and verification
+
+Install `make` and a Coq/Rocq distribution that provides `coqc`. From this directory, run:
+
 ```bash
-make          # Compile all files
-make check    # Compile and verify
-make stats    # Show statistics
-make clean    # Remove generated files
+make check     # Compile TAPs.v and check its proofs
+coqchk TAPs    # Independently check the compiled module
+make stats     # Print source-level counts
+make clean     # Remove generated files
 ```
 
-### Verification
-```bash
-coqc TAPs.v         # Verify main formalization
-coqc Examples.v     # Verify examples
-```
-
-## Statistics
-
-- **Total Definitions**: 51
-- **Total Records**: 2
-- **Total Theorems**: 4
-- **Total Lemmas**: 7
-- **TAPs Formalized**: 14/14 ✓
-- **Isolation Levels**: 4/4 ✓
-
-## Proof Status
-
-✓ **All definitions formalized**  
-✓ **All TAPs formalized**  
-✓ **All theorem statements formalized**  
-⚠ **Proof bodies use admitted axioms** (following paper's proof sketches)
-
-The formalization is structurally complete. Detailed proof steps use `admit` and follow the paper's reasoning. Complete mechanization would require additional lemmas about orders, closures, and history well-formedness.
-
-## Documentation
-
-See [`FORMALIZATION.md`](FORMALIZATION.md) for:
-- Detailed correspondence to the paper
-- Design decisions and tradeoffs
-- Guide for extending the formalization
-- Notes on proof strategy
-
-## Citation
-
-```bibtex
-@inproceedings{liu2024plume,
-  title={Plume: Efficient and Complete Black-Box Checking of Weak Isolation Levels},
-  author={Liu, Si and Gu, Long and Wei, Hengfeng and Basin, David},
-  booktitle={OOPSLA},
-  year={2024}
-}
-```
+`make check` builds `TAPs.vo`. The development has been built and checked with Rocq 9.1.0. All lemmas and theorems in `TAPs.v` end with `Qed`; there are no `admit` or `Admitted` steps. The proofs establish the Coq statements under the abstract parameters and record premises described above.
 
 ## License
 
-See [LICENSE](LICENSE) file.
+See [LICENSE](LICENSE).
