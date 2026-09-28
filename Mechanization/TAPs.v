@@ -13,6 +13,7 @@
 Require Import Stdlib.Sets.Ensembles.
 Require Import Stdlib.Relations.Relation_Definitions.
 Require Import Stdlib.Relations.Relation_Operators.
+Require Import Stdlib.Classes.RelationClasses.
 Require Import Stdlib.Lists.List.
 Require Import Stdlib.Logic.Classical.
 Require Import Stdlib.Logic.ClassicalChoice.
@@ -188,7 +189,7 @@ Record History := {
     exists! w, exists ts, T ts /\ Wx ts x w /\ wr w r;
 
   (** (SO U WR) is acyclic**)
-  so_wr_acyclic : strict_order (clos_trans Transaction (fun t1 t2 => SO t1 t2 \/ exists x, WR x t1 t2));
+  so_wr_acyclic : Irreflexive (clos_trans Transaction (fun t1 t2 => SO t1 t2 \/ exists x, WR x t1 t2));
 
   (** Additional Well-formedness Axioms, not included in the paper *)
   
@@ -727,9 +728,8 @@ Proof.
       unfold TAP_g. intros [t1 [t2 [Hplus Hid]]].
       unfold IT in Hid. destruct Hid as [Ht1 [Ht2 Heq]]. subst t2.
       (* Hplus: SO_union_WR_plus H t1 t1, i.e., t1 reaches itself via (SO ∪ WR)+ *)
-      (* This contradicts so_wr_acyclic which says (SO ∪ WR)+ is a strict order *)
-      pose proof (so_wr_acyclic H) as [Hirrefl _].
-      apply (Hirrefl t1). exact Hplus.
+      (* This contradicts so_wr_acyclic which says (SO ∪ WR)+ is irreflexive *)
+      apply (so_wr_acyclic H t1). exact Hplus.
   - (* Completeness: no TAPs a-g -> RC1 /\ RC2 /\ RC3 *)
     (* Paper proof strategy:
        1. First show that (T, SO) with no TAP-a, TAP-b, TAP-g has a valid WR relation
@@ -754,8 +754,6 @@ Proof.
         unfold is_write in Hw_is_w. unfold is_read in Hr_is_r.
         destruct r; contradiction. }
       
-
-        
       (* Extract that w and r are operations in transaction t *)
       unfold W in Hw. destruct Hw as [Hw_ops Hw_is_w].
       unfold R in Hr. destruct Hr as [Hr_ops Hr_is_r].
